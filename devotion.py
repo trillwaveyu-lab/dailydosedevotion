@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from selection import select, context_for
 from liturgy import calendar
+from reflections import reflection
 from PIL import Image, ImageDraw, ImageFont
 ROOT=Path(__file__).resolve().parent
 CFG=json.loads((ROOT/'config.json').read_text())
@@ -51,7 +52,7 @@ def main():
  pool=select(bible,curated,contexts,used,a.count,day.isoformat()+str(len(history)),special,slot_offset=(a.slot-1 if a.slot else 0))
  out=ROOT/'output';out.mkdir(exist_ok=True); posts=[]
  for i,(ref,verse,theme) in enumerate(pool[:a.count],1):
-  verse=bible.get(ref,verse); context,context_level=context_for(ref,contexts); path=out/f'post_{i}.jpg';render(ref,verse,path,border if CFG['decorations']=='special_only' else None,context if not a.no_context else None);posts.append({'reference':ref,'date':day.isoformat(),'theme':theme,'liturgical_season':lit['season'],'occasion':lit['occasion'],'context':context,'context_level':context_level,'file':path.name,'caption':f'{ref} | Douay-Rheims\n\n{verse}\n\nIn context: {context}\n\n#DailyDoseDevotion #Catholic #Scripture #DailyBibleVerse {theme_hashtag(theme)}'})
+  verse=bible.get(ref,verse); context,context_level=context_for(ref,contexts); path=out/f'post_{i}.jpg';render(ref,verse,path,border if CFG['decorations']=='special_only' else None,context if not a.no_context else None);posts.append({'reference':ref,'date':day.isoformat(),'theme':theme,'liturgical_season':lit['season'],'occasion':lit['occasion'],'context':context,'context_level':context_level,'file':path.name,'caption':f'{ref} | Douay-Rheims\n\n{reflection(ref,theme)}\n\n#DailyDoseDevotion #Catholic #Scripture #DailyBibleVerse {theme_hashtag(theme)}'})
  (out/'posts.json').write_text(json.dumps(posts,indent=2));
  if a.record: history_path.write_text(json.dumps(history+posts,indent=2)+'\n')
 if __name__=='__main__': main()

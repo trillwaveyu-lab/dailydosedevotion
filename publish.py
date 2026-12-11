@@ -33,7 +33,7 @@ def main():
     for target in targets:
         if target in entry: continue
         if target=='facebook':
-            result=call(os.environ['FB_PAGE_ID']+'/feed',os.environ['FB_PAGE_TOKEN'],{'message':post['caption']})
+            result=call(os.environ['FB_PAGE_ID']+'/photos',os.environ['FB_PAGE_TOKEN'],{'caption':post['caption']},image=ROOT/'output'/post['file'])
         elif target=='instagram':
             token=os.environ['IG_ACCESS_TOKEN']; account=os.environ['IG_USER_ID']; url=os.environ['PUBLIC_IMAGE_URL']
             cid=call(account+'/media',token,{'image_url':url,'caption':post['caption']})['id']
@@ -49,5 +49,5 @@ def main():
             else: raise RuntimeError('Instagram container not ready')
             result=call(account+'/media_publish',token,{'creation_id':cid})
         else: raise ValueError('Unknown target')
-        entry[target]=result['id'];save();print('Published',target,result['id'])
+        entry[target]=result.get('post_id') or result['id'];save();print('Published',target,entry[target])
 if __name__=='__main__': main()
