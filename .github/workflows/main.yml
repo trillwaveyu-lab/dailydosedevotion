@@ -18,6 +18,8 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y fonts-liberation2
       - run: pip install -r requirements.txt
+      - run: python -m unittest test_selection
+      - run: python bible.py
       - run: python devotion.py --date "$(TZ=America/Chicago date +%F)" --record
       - uses: actions/upload-artifact@v4
         with:
