@@ -13,7 +13,7 @@ def context_for(ref, notes):
  elif b=='Psalms': text=f'From Psalm {chapter}, in the biblical collection of prayers and songs.'
  else: text=f'From the Book of {b}, chapter {chapter}.'
  return text,'book'
-def select(corpus, curated, notes, used, count, seed, season=None):
+def select(corpus, curated, notes, used, count, seed, season=None,slot_offset=0):
  rng=random.Random(seed); tags={r:t for r,v,t in curated}; tags.update(json.loads(Path(__file__).with_name('themes.json').read_text())); candidates=[]
  for ref, verse in corpus.items():
   if ref in used or not 35<=len(verse)<=300 or not re.search(r'[.!?][”\"]?$',verse): continue
@@ -21,7 +21,7 @@ def select(corpus, curated, notes, used, count, seed, season=None):
   candidates.append((ref,verse,tags.get(ref,'scripture')))
  rng.shuffle(candidates)
  chosen=[]; books=set(); themes=set()
- for slot in range(count):
+ for slot in range(slot_offset,slot_offset+count):
   available=[v for v in candidates if v not in chosen and book(v[0]) not in books]
   if not available: available=[v for v in candidates if v not in chosen]
   if not available: raise ValueError('Not enough unused passages')

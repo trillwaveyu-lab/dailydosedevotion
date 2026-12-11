@@ -42,13 +42,13 @@ def render(ref,verse,path,border=None,context=None):
 def theme_hashtag(theme):
  return '#'+{'mary':'BlessedVirginMary','eucharist':'HolyEucharist','faith_works':'FaithAndWorks','prayer_dead':'PrayForTheDead','church':'CatholicChurch','confession':'SacramentOfReconciliation'}.get(theme,theme.replace('_',' ').title().replace(' ',''))
 def main():
- p=argparse.ArgumentParser();p.add_argument('--date',default=date.today().isoformat());p.add_argument('--count',type=int,default=3);p.add_argument('--record',action='store_true');p.add_argument('--occasion',choices=['none',*CFG['colors']]);p.add_argument('--no-context',action='store_true');a=p.parse_args(); day=date.fromisoformat(a.date); lit=calendar(day); special=lit['theme'] if a.occasion is None else a.occasion; border=({'gold':'#887449','purple':'#59465e','red':'#783b3b'}.get(lit['color']) if a.occasion is None else CFG['colors'].get(a.occasion))
+ p=argparse.ArgumentParser();p.add_argument('--date',default=date.today().isoformat());p.add_argument('--count',type=int,default=3);p.add_argument('--slot',type=int,choices=[1,2,3]);p.add_argument('--record',action='store_true');p.add_argument('--occasion',choices=['none',*CFG['colors']]);p.add_argument('--no-context',action='store_true');a=p.parse_args(); day=date.fromisoformat(a.date); lit=calendar(day); special=lit['theme'] if a.occasion is None else a.occasion; border=({'gold':'#887449','purple':'#59465e','red':'#783b3b'}.get(lit['color']) if a.occasion is None else CFG['colors'].get(a.occasion))
  history_path=ROOT/'history.json'; history=json.loads(history_path.read_text()) if history_path.exists() else []
  used={h['reference'] for h in history if 0 <= (day-date.fromisoformat(h['date'])).days<CFG['cooldown_days']}
  contexts=json.loads((ROOT/'contexts.json').read_text()); bible_path=ROOT/'bible.json'
  if not bible_path.exists(): raise SystemExit('Run python bible.py first; full corpus required.')
  bible=json.loads(bible_path.read_text()); curated=json.loads((ROOT/'verses.json').read_text())
- pool=select(bible,curated,contexts,used,a.count,day.isoformat()+str(len(history)),special)
+ pool=select(bible,curated,contexts,used,a.count,day.isoformat()+str(len(history)),special,slot_offset=(a.slot-1 if a.slot else 0))
  out=ROOT/'output';out.mkdir(exist_ok=True); posts=[]
  for i,(ref,verse,theme) in enumerate(pool[:a.count],1):
   verse=bible.get(ref,verse); context,context_level=context_for(ref,contexts); path=out/f'post_{i}.jpg';render(ref,verse,path,border if CFG['decorations']=='special_only' else None,context if not a.no_context else None);posts.append({'reference':ref,'date':day.isoformat(),'theme':theme,'liturgical_season':lit['season'],'occasion':lit['occasion'],'context':context,'context_level':context_level,'file':path.name,'caption':f'{ref} | Douay-Rheims\n\n{verse}\n\nIn context: {context}\n\n#DailyDoseDevotion #Catholic #Scripture #DailyBibleVerse {theme_hashtag(theme)}'})
