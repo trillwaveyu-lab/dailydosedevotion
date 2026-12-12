@@ -10,7 +10,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '0 12,13,17,18,0,1 * * *'
+    - cron: '7,37 * * * *'
 permissions:
   contents: write
 concurrency:
@@ -21,17 +21,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - id: slot
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Select due publishing slot
+        id: slot
         env:
           MANUAL_SLOT: ${{ inputs.slot }}
-        run: |
-          hour=$(TZ=America/Chicago date +%H)
-          day=$(TZ=America/Chicago date +%F)
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then slot="$MANUAL_SLOT"; else
-            case "$hour" in 07) slot=1;; 12) slot=2;; 19) slot=3;; *) slot=skip;; esac
-          fi
-          echo "slot=$slot" >> "$GITHUB_OUTPUT"
-          echo "day=$day" >> "$GITHUB_OUTPUT"
+          ENABLED: ${{ vars.PUBLISH_ENABLED }}
+          META_TARGETS: ${{ vars.META_TARGETS || 'facebook,instagram' }}
+        run: python3 scheduler.py
       - uses: actions/setup-python@v5
         if: steps.slot.outputs.slot != 'skip'
         with:
@@ -39,7 +37,7 @@ jobs:
       - if: steps.slot.outputs.slot != 'skip'
         run: sudo apt-get update && sudo apt-get install -y fonts-liberation2 && pip install -r requirements.txt
       - if: steps.slot.outputs.slot != 'skip'
-        run: python -m unittest test_selection test_liturgy && python bible.py
+        run: python -m unittest test_selection test_liturgy test_scheduler && python bible.py
       - if: steps.slot.outputs.slot != 'skip'
         env:
           SLOT: ${{ steps.slot.outputs.slot }}
