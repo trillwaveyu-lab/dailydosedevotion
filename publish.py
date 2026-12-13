@@ -16,9 +16,20 @@ def call(path, token, fields=None, image=None):
         req=urllib.request.Request(url+'?'+urllib.parse.urlencode(data))
     else: req=urllib.request.Request(url,urllib.parse.urlencode(data).encode())
     try:
-        with urllib.request.urlopen(req,timeout=60) as r: return json.load(r)
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.load(r)
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f'Meta request failed: HTTP {e.code}; inspect account permissions and quota') from None
+        try:
+            error = json.loads(e.read()).get('error', {})
+        except (ValueError, AttributeError):
+            error = {}
+
+        raise RuntimeError(
+            f"Meta HTTP {e.code}; "
+            f"type={error.get('type')}; "
+            f"code={error.get('code')}; "
+            f"subcode={error.get('error_subcode')}"
+        ) from None
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--live',action='store_true');p.add_argument('--slot',required=True);a=p.parse_args()
@@ -33,7 +44,14 @@ def main():
     for target in targets:
         if target in entry: continue
         if target=='facebook':
-            result=call(os.environ['FB_PAGE_ID']+'/photos',os.environ['FB_PAGE_TOKEN'],{'caption':post['caption']},image=ROOT/'output'/post['file'])
+                        result = call(
+                os.environ['FB_PAGE_ID'] + '/photos',
+                os.environ['FB_PAGE_TOKEN'],
+                {
+                    'caption': post['caption'],
+                    'url': os.environ['PUBLIC_IMAGE_URL']
+                }
+            )
         elif target=='instagram':
             token=os.environ['IG_ACCESS_TOKEN']; account=os.environ['IG_USER_ID']; url=os.environ['PUBLIC_IMAGE_URL']
             cid=call(account+'/media',token,{'image_url':url,'caption':post['caption']})['id']
