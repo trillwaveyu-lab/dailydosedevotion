@@ -1,0 +1,83 @@
+name: Daily Dose Devotion Reels
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17,47 * * * *'
+permissions:
+  contents: write
+concurrency:
+  group: devotion-generation
+  cancel-in-progress: false
+jobs:
+  reels:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check due Reel
+        id: due
+        env:
+          ENABLED: ${{ vars.REELS_ENABLED }}
+          TARGETS: ${{ vars.META_TARGETS || 'facebook,instagram' }}
+        run: |
+          python - <<'PY'
+          import os,json
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from pathlib import Path
+          now=datetime.now(ZoneInfo('America/Chicago')); day=now.date().isoformat()
+          p=Path('reels_published.json'); state=json.loads(p.read_text()) if p.exists() else {}
+          done=all(t.strip() in state.get(day,{}) for t in os.environ['TARGETS'].split(','))
+          due=os.environ['GITHUB_EVENT_NAME']=='workflow_dispatch' or (os.environ['ENABLED']=='true' and now.hour>=17 and not done)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write(f'due={str(due).lower()}\nday={day}\n')
+          PY
+      - uses: actions/setup-python@v5
+        if: steps.due.outputs.due == 'true'
+        with:
+          python-version: '3.12'
+      - if: steps.due.outputs.due == 'true'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak fonts-liberation2 && pip install -r requirements.txt
+      - name: Render and stage video
+        if: steps.due.outputs.due == 'true'
+        env:
+          DAY: ${{ steps.due.outputs.day }}
+          LIVE: ${{ vars.REELS_ENABLED == 'true' && vars.PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.publish) }}
+        run: |
+          dir="reel-media/$DAY"
+          if [ "$LIVE" != true ] || [ ! -f "$dir/reel.mp4" ]; then
+            python reels.py render --day "$DAY" --out "$dir"
+          fi
+          if [ "$LIVE" = true ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -f "$dir"
+            if ! git diff --cached --quiet; then git commit -m "Stage Reel $DAY"; git push; fi
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.due.outputs.due == 'true'
+        with:
+          name: devotion-reel
+          path: reel-media/${{ steps.due.outputs.day }}/
+      - name: Publish Reel
+        if: steps.due.outputs.due == 'true' && vars.REELS_ENABLED == 'true' && vars.PUBLISH_ENABLED == 'true' && (github.event_name == 'schedule' || inputs.publish)
+        env:
+          DAY: ${{ steps.due.outputs.day }}
+          META_GRAPH_VERSION: ${{ vars.META_GRAPH_VERSION }}
+          META_TARGETS: ${{ vars.META_TARGETS || 'facebook,instagram' }}
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+        run: python reels.py publish --day "$DAY" --out "reel-media/$DAY" --url "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$(git rev-parse HEAD)/reel-media/$DAY/reel.mp4"
+      - name: Save receipts
+        if: always() && steps.due.outputs.due == 'true'
+        run: |
+          if [ -f reels_published.json ]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add reels_published.json
+            if ! git diff --cached --quiet; then git commit -m 'Record Reel receipts'; git push; fi
+          fi
